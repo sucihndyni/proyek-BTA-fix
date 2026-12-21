@@ -56,6 +56,8 @@ test('perbaruiStatusPembayaran hanya mengubah pembayaran dari status yang dihara
   );
 
   assert.deepEqual(result, { id_pembayaran: 71, status: 'expired' });
+  assert.match(fake.calls[0].sql, /SET status = \$2::varchar/);
+  assert.match(fake.calls[0].sql, /CASE WHEN \$2::varchar = 'paid'/);
   assert.match(fake.calls[0].sql, /WHERE id_pembayaran = \$1 AND status = \$5/);
   assert.deepEqual(fake.calls[0].values?.slice(0, 2), [71, 'expired']);
 });

@@ -118,8 +118,8 @@ export async function perbaruiStatusPembayaran(
   if (status !== 'paid' && statusSaatIni !== 'pending') return null;
   const result = await client.query<{ id_pembayaran: number; status: string }>(
     `UPDATE pembayaran
-     SET status = $2,
-         dibayar_pada = CASE WHEN $2 = 'paid' THEN COALESCE(dibayar_pada, CURRENT_TIMESTAMP) ELSE dibayar_pada END,
+     SET status = $2::varchar,
+         dibayar_pada = CASE WHEN $2::varchar = 'paid' THEN COALESCE(dibayar_pada, CURRENT_TIMESTAMP) ELSE dibayar_pada END,
          referensi_gateway = COALESCE($3, referensi_gateway),
          respons_gateway = COALESCE($4::jsonb, respons_gateway)
      WHERE id_pembayaran = $1 AND status = $5
