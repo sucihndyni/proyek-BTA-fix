@@ -4,7 +4,7 @@ import { PublicFooter } from './components/common/PublicFooter';
 import { PublicNavbar } from './components/common/PublicNavbar';
 import { FALLBACK_BOOTSTRAP } from './data/fallbackPublicData';
 import { AdminApp } from './pages/admin/AdminApp';
-import { BerandaPage } from './pages/public/BerandaPage';
+import { BerandaPage } from './pages/public/HalamanBeranda';
 import { DataPemesanPage } from './pages/public/DataPemesanPage';
 import { FasilitasLapanganPage } from './pages/public/FasilitasLapanganPage';
 import { JadwalLapanganPage } from './pages/public/JadwalLapanganPage';

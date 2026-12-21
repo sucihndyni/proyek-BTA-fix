@@ -334,10 +334,6 @@ export function tampilkanFormTambahSlot<T>(slot: T): T {
   return slot;
 }
 
-export function tampilkanFormUbahSlot<T>(slot: T): T {
-  return slot;
-}
-
 export function periksaKelengkapanData(
   data: Record<string, unknown>,
 ): boolean {
@@ -415,13 +411,6 @@ export function simpanSlot(
   ) {
     return Promise.reject(new DataSlotBelumLengkapError());
   }
-  return saveAdminJadwalSlot(idJadwal, payload);
-}
-
-export function ubahSlot(
-  idJadwal: number,
-  payload: Parameters<typeof saveAdminJadwalSlot>[1],
-): Promise<void> {
   return saveAdminJadwalSlot(idJadwal, payload);
 }
 
