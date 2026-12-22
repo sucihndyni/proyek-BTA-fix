@@ -3,25 +3,10 @@ import { ChevronLeft, ChevronRight, CircleAlert, X } from 'lucide-react';
 import { AdminToast, type AdminToastState } from '../../components/admin/AdminToast';
 import { CalendarPickerModal } from '../../components/public/CalendarPickerModal';
 import {
-  ambilDetailPemesan,
-  batalkanPerubahan,
-  batalkanPesanan,
   DataSlotBelumLengkapError,
-  catatPembatalan,
-  lihatDetailPemesanan,
-  lihatJadwalPenyewaan,
-  pilihSlot,
-  simpanSlot,
-  tampilkanDetailPemesanan,
-  tampilkanKonfirmasiPembatalan,
-  tampilkanNotifikasiBerhasil,
-  tampilkanFormTambahSlot,
-  tampilkanJadwalMingguan,
-  tampilkanPemberitahuanSlotSedangDipesan,
-  tampilkanPesanDataWajibBelumLengkap,
-  tutupDetailPemesanan,
-  ubahStatusSlot,
 } from '../../services/adminApi';
+import { Sistem } from '../../model/Sistem';
+import { HalamanJadwalPenyewaan } from '../../model/HalamanJadwalPenyewaan';
 import type { AdminJadwalResponse, AdminJadwalSlot } from '../../types/admin';
 import type { HariKey } from '../../types/public';
 import {
@@ -92,8 +77,7 @@ export const AdminJadwalPage: React.FC = () => {
     setIsLoading(true);
     setErrorMessage('');
     try {
-      const response = await lihatJadwalPenyewaan(targetWeekStart);
-      setData(tampilkanJadwalMingguan(response));
+      await Sistem.lihatJadwalPenyewaan(targetWeekStart, setData);
     } catch (error) {
       setErrorMessage(
         error instanceof Error ? error.message : 'Gagal memuat jadwal penyewaan.',
@@ -116,13 +100,9 @@ export const AdminJadwalPage: React.FC = () => {
   }, [data]);
 
   const openSlotDrawer = (slot: AdminJadwalSlot) => {
-    setSelectedSlot(
-      slot.display_status === 'tersedia'
-        ? tampilkanFormTambahSlot(pilihSlot(slot))
-        : slot.display_status === 'terisi_visit'
-          ? tampilkanDetailPemesanan(ambilDetailPemesan(lihatDetailPemesanan(slot)))
-          : slot,
-    );
+    if (slot.display_status === 'tersedia') Sistem.pilihSlot(slot, setSelectedSlot);
+    else if (slot.display_status === 'terisi_visit') Sistem.lihatDetailPemesanan(slot, setSelectedSlot);
+    else setSelectedSlot(slot);
     setIsEditingMemberSlot(slot.display_status === 'tersedia');
     setSelectedMemberId(slot.id_member ?? '');
     setSlotNote(slot.catatan ?? '');
@@ -134,11 +114,20 @@ export const AdminJadwalPage: React.FC = () => {
   };
 
   const closeDrawer = () => {
-    setSelectedSlot(tutupDetailPemesanan(null));
+    setSelectedSlot(null);
     setIsEditingMemberSlot(false);
     setDrawerError('');
     setShowSlotRequiredError(false);
     setShowCancelModal(false);
+  };
+
+  // Tombol Batal / X: tutup panel lalu muat ulang jadwal (tanpa indikator loading)
+  const tutupPanel = () => {
+    const aksi =
+      selectedSlot?.display_status === 'terisi_visit'
+        ? Sistem.tutupDetailPemesanan(closeDrawer, weekStart, setData)
+        : Sistem.batalkanPerubahan(closeDrawer, weekStart, setData);
+    void aksi.catch(() => setErrorMessage('Gagal memuat jadwal penyewaan.'));
   };
 
   const handleSaveMemberSlot = async (event: React.FormEvent) => {
@@ -148,33 +137,27 @@ export const AdminJadwalPage: React.FC = () => {
 
     setIsSavingSlot(true);
     try {
-      await simpanSlot(selectedSlot.id_jadwal, {
-        status: ubahStatusSlot('terisi_member' as const),
+      await Sistem.simpanSlot(selectedSlot.id_jadwal, {
+        status: 'terisi_member',
         id_member: selectedMemberId ? Number(selectedMemberId) : null,
         catatan: slotNote.trim() || null,
         tanggal_main: selectedSlot.tanggal_main,
       });
-      setToast({
+      HalamanJadwalPenyewaan.tampilkanNotifikasiBerhasil(
+        selectedSlot.display_status === 'tersedia' ? 'Slot berhasil ditambahkan' : 'Slot berhasil diubah',
+        (message) => setToast({
         type: 'success',
         variant: 'slot',
-        message: tampilkanNotifikasiBerhasil(
-          selectedSlot.display_status === 'tersedia'
-            ? 'Slot berhasil ditambahkan'
-            : 'Slot berhasil diubah',
-        ),
-      });
+        message,
+      }));
       closeDrawer();
       await loadJadwal(weekStart);
     } catch (error) {
       const message = error instanceof Error ? error.message : '';
       if (error instanceof DataSlotBelumLengkapError) {
-        setShowSlotRequiredError(true);
+        HalamanJadwalPenyewaan.tampilkanPesanDataWajibBelumLengkap('', () => setShowSlotRequiredError(true));
       } else if (message.toLowerCase().includes('slot sudah terisi atau sedang ditahan')) {
-        setDrawerError(
-          tampilkanPemberitahuanSlotSedangDipesan(
-            'Slot sedang dipesan atau menunggu pembayaran. Perubahan ditolak.',
-          ),
-        );
+        HalamanJadwalPenyewaan.tampilkanPemberitahuanSlotSedangDipesan('Slot sedang dipesan atau menunggu pembayaran. Perubahan ditolak.', setDrawerError);
       } else {
         setToast({
           type: 'error',
@@ -195,7 +178,7 @@ export const AdminJadwalPage: React.FC = () => {
     setDrawerError('');
     setIsSavingSlot(true);
     try {
-      await simpanSlot(selectedSlot.id_jadwal, {
+      await Sistem.simpanSlot(selectedSlot.id_jadwal, {
         status: 'kosong',
         id_member: null,
         catatan: null,
@@ -226,11 +209,13 @@ export const AdminJadwalPage: React.FC = () => {
 
     setIsCancelling(true);
     try {
-      await batalkanPesanan(
+      await Sistem.batalkanPesanan(
         selectedSlot.pemesanan.id_pemesanan,
-        catatPembatalan(cancelReason.trim()),
+        cancelReason.trim(),
       );
-      setToast({ type: 'success', message: tampilkanNotifikasiBerhasil('Pemesanan visit berhasil dibatalkan.') });
+      HalamanJadwalPenyewaan.tampilkanNotifikasiBerhasil('Pemesanan visit berhasil dibatalkan.', (message) =>
+        setToast({ type: 'success', message }),
+      );
       closeDrawer();
       await loadJadwal(weekStart);
     } catch (error) {
@@ -401,7 +386,7 @@ export const AdminJadwalPage: React.FC = () => {
       {selectedSlot && (
         <div
           className="fixed inset-0 z-40 flex justify-end bg-[#0d1914]/45"
-          onClick={closeDrawer}
+          onClick={tutupPanel}
         >
           <aside
             onClick={(e) => e.stopPropagation()}
@@ -420,7 +405,7 @@ export const AdminJadwalPage: React.FC = () => {
               <button
                 type="button"
                 aria-label="Tutup panel"
-                onClick={closeDrawer}
+                onClick={tutupPanel}
                 className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-[10px] text-[#14231c] transition-colors hover:bg-[#f4f5f1]"
               >
                 <X className="h-5 w-5" />
@@ -505,7 +490,7 @@ export const AdminJadwalPage: React.FC = () => {
                       role="alert"
                       className="rounded-[12px] border border-[#f5c2c0] bg-[#fdecea] px-[16px] py-[18px] text-[14px] leading-[21px] text-[#b42318]"
                     >
-                      {tampilkanPesanDataWajibBelumLengkap('Informasi wajib belum lengkap')}
+                      Informasi wajib belum lengkap
                     </div>
                   )}
                   {drawerError && (
@@ -688,8 +673,7 @@ export const AdminJadwalPage: React.FC = () => {
                           setIsEditingMemberSlot(false);
                           setDrawerError('');
                         } else {
-                          batalkanPerubahan();
-                          closeDrawer();
+                          tutupPanel();
                         }
                       }}
                       className="h-[48px] flex-1 rounded-full border-[1.5px] border-[#294f3a] bg-white px-4 text-[14px] font-semibold text-[#294f3a] hover:bg-[#f4f8f5]"
@@ -707,7 +691,7 @@ export const AdminJadwalPage: React.FC = () => {
                     onClick={() => {
                       setCancelReason('');
                       setCancelError('');
-                      setShowCancelModal(tampilkanKonfirmasiPembatalan(true));
+                      HalamanJadwalPenyewaan.tampilkanKonfirmasiPembatalan(true, setShowCancelModal);
                     }}
                     className="h-[48px] w-full cursor-pointer rounded-[10px] bg-[#a4281b] px-4 text-[14px] font-semibold text-white hover:bg-[#8a1f14]"
                   >
@@ -722,7 +706,7 @@ export const AdminJadwalPage: React.FC = () => {
               {selectedSlot.display_status === 'menunggu_pembayaran' && (
                 <button
                   type="button"
-                  onClick={closeDrawer}
+                  onClick={tutupPanel}
                   className="h-[48px] w-full rounded-[10px] border border-[#dde1d8] bg-white px-4 text-[14px] font-medium text-[#14231c] hover:bg-[#f4f5f1]"
                 >
                   Tutup

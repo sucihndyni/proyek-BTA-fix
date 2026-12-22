@@ -86,42 +86,10 @@ export async function fetchAdminNotifikasi(): Promise<AdminNotificationItem[]> {
   return res.items;
 }
 
-export function lihatNotifikasi(): Promise<AdminNotificationItem[]> {
-  return ambilDaftarNotifikasi();
-}
-
-export function ambilDaftarNotifikasi(): Promise<AdminNotificationItem[]> {
-  return fetchAdminNotifikasi();
-}
-
-export function tampilkanDaftarNotifikasi(
-  items: AdminNotificationItem[],
-): AdminNotificationItem[] {
-  return items;
-}
-
 export function tampilkanRingkasanNotifikasi(
   items: AdminNotificationItem[],
 ): AdminNotificationItem[] {
   return items;
-}
-
-export function tampilkanPemberitahuanBerhasil(
-  message = 'Berhasil.',
-): string {
-  return message;
-}
-
-export function periksaStatusPembayaran(
-  items: AdminNotificationItem[],
-): AdminNotificationItem[] {
-  return items;
-}
-
-export function tampilkanKeteranganTidakAdaNotifikasi(
-  message = 'Tidak ada notifikasi.',
-): string {
-  return message;
 }
 
 export async function fetchAdminMembers(q = ''): Promise<AdminMemberListResponse> {
@@ -142,94 +110,11 @@ export async function cekDuplikatDataMember(
   return result.duplicate_fields;
 }
 
-export function lihatDataMember(q = ''): Promise<AdminMemberListResponse> {
-  return ambilDaftarMember(q);
-}
-
-export function ambilDaftarMember(q = ''): Promise<AdminMemberListResponse> {
-  return fetchAdminMembers(q);
-}
-
-export function cariMember(q: string): Promise<AdminMemberListResponse> {
-  return cariDataMember(q);
-}
-
-export function cariDataMember(q: string): Promise<AdminMemberListResponse> {
-  return fetchAdminMembers(q);
-}
-
-export function lihatSemuaMember(): Promise<AdminMemberListResponse> {
-  return ambilDaftarMember('');
-}
-
-export function tampilkanDaftarMember(
-  data: AdminMemberListResponse,
-): AdminMemberListResponse {
-  return data;
-}
-
-export function tampilkanFormDataMember<T>(mode: T): T {
-  return mode;
-}
-
-export function batalkanPengisian(): void {
-  return;
-}
-
-export function tampilkanPilihanTindakan<T>(member: T): T {
-  return member;
-}
-
-export function tampilkanKonfirmasiNonaktif<T>(member: T): T {
-  return member;
-}
-
-export function tampilkanKonfirmasiAktifkan<T>(member: T): T {
-  return member;
-}
-
-export function konfirmasiNonaktifkanMember(
-  idMember: number,
-): Promise<void> {
-  return nonaktifkanMember(idMember);
-}
-
-export function tampilkanDataMember(
-  data: AdminMemberListResponse,
-): AdminMemberListResponse {
-  return data;
-}
-
-export function simpanMember(
-  payload: Parameters<typeof createAdminMember>[0],
-): Promise<void> {
-  return createAdminMember(payload);
-}
-
-export function tampilkanPemberitahuanMemberTidakDitemukan(
-  message = 'Member tidak ditemukan.',
-): string {
-  return message;
-}
-
-
-export function tampilkanPeringatanDataDuplikat(
-  message = 'Nama member atau nomor kontak sudah terdaftar.',
-): string {
-  return message;
-}
 
 export function tampilkanNotifikasiBerhasil(
   message: string,
 ): string {
   return message;
-}
-
-export function ubahStatusMember(
-  idMember: number,
-  status: 'aktif' | 'nonaktif',
-): Promise<void> {
-  return toggleAdminMemberStatus(idMember, status);
 }
 
 export async function createAdminMember(payload: {
@@ -246,14 +131,6 @@ export async function createAdminMember(payload: {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(payload),
   });
-}
-
-export function tambahMember(): 'create' {
-  return 'create';
-}
-
-export function simpanDataMember(payload: Parameters<typeof createAdminMember>[0]): Promise<void> {
-  return simpanMember(payload);
 }
 
 export async function updateAdminMember(
@@ -286,10 +163,6 @@ export async function toggleAdminMemberStatus(
   });
 }
 
-export function pilihMember<T>(member: T): T {
-  return member;
-}
-
 export function lihatDetailPemesanan<T>(pemesanan: T): T {
   return pemesanan;
 }
@@ -300,14 +173,6 @@ export function ambilDetailPemesan<T>(pemesanan: T): T {
 
 export function tutupDetailPemesanan<T>(pemesanan: T): T {
   return pemesanan;
-}
-
-export function nonaktifkanMember(idMember: number): Promise<void> {
-  return ubahStatusMember(idMember, 'nonaktif');
-}
-
-export function aktifkanMember(idMember: number): Promise<void> {
-  return ubahStatusMember(idMember, 'aktif');
 }
 
 export async function fetchAdminJadwal(weekStart: string): Promise<AdminJadwalResponse> {
@@ -455,18 +320,6 @@ export async function fetchAdminPembayaranMember(filters: {
   return requestJson<AdminMemberPaymentResponse>(`/api/admin/pembayaran-member${qs}`);
 }
 
-export function lihatPembayaranMember(
-  filters: { q?: string; status?: string; periode?: string },
-): Promise<AdminMemberPaymentResponse> {
-  return ambilDaftarPembayaran(filters);
-}
-
-export function ambilDaftarPembayaran(
-  filters: { q?: string; status?: string; periode?: string },
-): Promise<AdminMemberPaymentResponse> {
-  return fetchAdminPembayaranMember(filters);
-}
-
 export async function updateAdminPembayaranMember(
   idPembayaranMember: number,
   payload: {
@@ -482,48 +335,6 @@ export async function updateAdminPembayaranMember(
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(payload),
   });
-}
-
-export function ambilDataPembayaran<T>(payment: T): T {
-  return payment;
-}
-
-export function simpanStatusPembayaran(
-  idPembayaranMember: number,
-  payload: Parameters<typeof updateAdminPembayaranMember>[1],
-): Promise<void> {
-  return ubahStatusPembayaran(idPembayaranMember, payload);
-}
-
-export function batalkanPembaruan<T>(payment: T): T {
-  return payment;
-}
-
-export function ubahStatusPembayaran(
-  idPembayaranMember: number,
-  payload: Parameters<typeof updateAdminPembayaranMember>[1],
-): Promise<void> {
-  return updateAdminPembayaranMember(idPembayaranMember, payload);
-}
-
-export function tampilkanInformasiPembayaran<T>(payment: T): T {
-  return payment;
-}
-
-export function tampilkanDaftarPembayaran(
-  data: AdminMemberPaymentResponse,
-): AdminMemberPaymentResponse {
-  return data;
-}
-
-export function tampilkanStatusPembayaran<T>(status: T): T {
-  return status;
-}
-
-export function ambilStatusPembayaran<T extends { status: string }>(
-  payment: T,
-): T['status'] {
-  return payment.status;
 }
 
 export async function uploadAdminPembayaranMemberProof(

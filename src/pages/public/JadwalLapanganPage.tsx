@@ -1,20 +1,14 @@
+import { JadwalLapangan } from '../../model/JadwalLapangan';
+import { KontakWhatsApp } from '../../model/KontakWhatsApp';
+import { Sistem } from '../../model/Sistem';
+import { HalamanJadwalLapangan } from '../../model/HalamanJadwalLapangan';
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { BookingStepper } from '../../components/common/BookingStepper';
 import { CalendarPickerModal } from '../../components/public/CalendarPickerModal';
 import { SlotSummaryBar } from '../../components/public/SlotSummaryBar';
 import {
-  ambilTautan,
-  hubungiAdministrator,
   lihatJadwalLapangan as ambilJadwalPublik,
-  batalkanPilihanSesi,
-  periksaKetersediaanSesi,
-  pesanSekarang,
-  pilihSesi,
-  pilihTanggal,
-  tampilkanJadwal,
-  tampilkanRingkasanSlot,
-  tutupRingkasanSlot,
 } from '../../services/publicApi';
 import type {
   HariKey,
@@ -37,23 +31,8 @@ interface JadwalLapanganPageProps {
   onSelectSlot: (slot: SelectedBookingSlot | null) => void;
 }
 
-export function lihatJadwalLapangan(
-  schedule: PublicScheduleResponse,
-): PublicScheduleResponse {
-  return tampilkanJadwal(schedule);
-}
 
-export function perbaruiJadwal(
-  schedule: PublicScheduleResponse,
-): PublicScheduleResponse {
-  return tampilkanJadwal(schedule);
-}
 
-export function tampilkanPemberitahuanSesiTerisi(
-  message = 'Sesi ini sudah tidak tersedia. Silakan pilih sesi lain yang masih tersedia.',
-): { title: string; message: string } {
-  return { title: 'Sesi sudah tidak tersedia', message };
-}
 
 export const JadwalLapanganPage: React.FC<JadwalLapanganPageProps> = ({
   kontak,
@@ -75,7 +54,7 @@ export const JadwalLapanganPage: React.FC<JadwalLapanganPageProps> = ({
     setLoading(true);
     ambilJadwalPublik(weekStart).then((data) => {
       if (active) {
-        setSchedule(perbaruiJadwal(data));
+        setSchedule(HalamanJadwalLapangan.perbaruiJadwal(data));
         setLoading(false);
       }
     });
@@ -95,10 +74,10 @@ export const JadwalLapanganPage: React.FC<JadwalLapanganPageProps> = ({
         selectedSlot?.id_jadwal === slot.id_jadwal &&
         selectedSlot?.tanggal_main === slot.tanggal_main;
       if (isSame) {
-        onSelectSlot(batalkanPilihanSesi());
+        onSelectSlot(JadwalLapangan.batalkanPilihanSesi());
       } else {
         onSelectSlot(
-          pilihSesi(
+          Sistem.pilihSesi(
             slot,
             namaLapangan,
             namaSesi,
@@ -112,19 +91,19 @@ export const JadwalLapanganPage: React.FC<JadwalLapanganPageProps> = ({
 
     if (slot.display_status === 'terisi_member') {
       setUnavailableModal(
-        tampilkanPemberitahuanSesiTerisi(
+        HalamanJadwalLapangan.tampilkanPemberitahuanSesiTerisi(
           'Jadwal ini digunakan member tetap. Pilih sel bertanda SLOT.',
         ),
       );
     } else if (slot.display_status === 'menunggu_pembayaran') {
       setUnavailableModal(
-        tampilkanPemberitahuanSesiTerisi(
+        HalamanJadwalLapangan.tampilkanPemberitahuanSesiTerisi(
           'Sesi ini sedang ditahan selama 10 menit karena menunggu pembayaran pengunjung lain. Pilih sel bertanda SLOT.',
         ),
       );
     } else {
       setUnavailableModal(
-        tampilkanPemberitahuanSesiTerisi(
+        HalamanJadwalLapangan.tampilkanPemberitahuanSesiTerisi(
           'Sesi ini sudah terisi oleh pemesanan kunjungan. Pilih sel bertanda SLOT.',
         ),
       );
@@ -132,7 +111,7 @@ export const JadwalLapanganPage: React.FC<JadwalLapanganPageProps> = ({
   };
 
   const handleSelectCalendarDate = (isoDate: string) => {
-    if (schedule) pilihTanggal(schedule, isoDate);
+    if (schedule) Sistem.pilihTanggal(schedule, isoDate);
     setWeekStart(getMondayOfWeek(isoDate));
     onSelectSlot(null);
   };
@@ -309,15 +288,14 @@ export const JadwalLapanganPage: React.FC<JadwalLapanganPageProps> = ({
       {selectedSlot && (
         <div className="sticky bottom-[16px] z-30">
           <SlotSummaryBar
-            slot={tampilkanRingkasanSlot(selectedSlot)}
+            slot={HalamanJadwalLapangan.tampilkanRingkasanSlot(selectedSlot)}
             onCancelSelection={() => {
-              tutupRingkasanSlot();
-              onSelectSlot(batalkanPilihanSesi());
+              onSelectSlot(Sistem.tutupRingkasanSlot());
             }}
             onProceed={async () => {
-              pesanSekarang(selectedSlot);
+              Sistem.pesanSekarang(selectedSlot);
               if (schedule) {
-                await periksaKetersediaanSesi(
+                await Sistem.periksaKetersediaanSesi(
                   schedule,
                   selectedSlot.id_jadwal,
                   selectedSlot.tanggal_main,
@@ -335,12 +313,12 @@ export const JadwalLapanganPage: React.FC<JadwalLapanganPageProps> = ({
           Untuk informasi lebih lanjut, hubungi admin
         </p>
         <a
-          href={ambilTautan(kontak)}
+          href={KontakWhatsApp.ambilTautan(kontak)}
           target="_blank"
           rel="noopener noreferrer"
           onClick={(event) => {
             event.preventDefault();
-            hubungiAdministrator(kontak);
+            Sistem.hubungiAdministrator(kontak, HalamanJadwalLapangan);
           }}
           className="bg-white border-[1.5px] border-[var(--color-navy)] text-[var(--color-navy)] text-[14px] font-semibold leading-[20px] min-h-[48px] px-[16px] rounded-full inline-flex items-center justify-center w-full md:w-[216px] no-underline hover:bg-[var(--color-navy)] hover:text-white transition-colors shrink-0"
         >

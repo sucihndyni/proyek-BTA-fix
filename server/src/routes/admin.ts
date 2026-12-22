@@ -12,6 +12,11 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { Pool, PoolClient } from 'pg';
 import { pool } from '../db.js';
+import { ErrorBisnis } from '../model/ErrorBisnis.js';
+import { JadwalLapangan } from '../model/JadwalLapangan.js';
+import { DataPembayaranTidakDitemukan } from '../model/PembayaranMember.js';
+export { selectRecentMemberPaymentHistory } from '../model/PembayaranMember.js';
+import { Sistem, formatMonthYearFromIso, pesanPengingat } from '../model/Sistem.js';
 import { verifyAdminPassword } from '../admin/password.js';
 import {
   calculateMemberMonthlyDues,
@@ -55,15 +60,6 @@ declare global {
   }
 }
 
-const DAYS_ORDER = [
-  'senin',
-  'selasa',
-  'rabu',
-  'kamis',
-  'jumat',
-  'sabtu',
-  'minggu',
-] as const;
 
 const MEMBER_PAYMENT_PROOF_MAX_BYTES = 5 * 1024 * 1024;
 const MEMBER_PAYMENT_PROOF_DIRECTORY = fileURLToPath(
@@ -181,237 +177,8 @@ function getHariFromDateStr(dateStr: string): string {
   return map[dt.getUTCDay()];
 }
 
-function formatMonthYearFromIso(periodeIso: string): string {
-  const [y, m] = periodeIso.split('-').map(Number);
-  return `${BULAN_ID[(m || 1) - 1]} ${y}`;
-}
-
-export function periksaKelengkapanData(input: Record<string, unknown>): boolean {
-  return Object.entries(input).every(([key, value]) => {
-    if (key === 'iuran_bulanan') {
-      const numberValue = Number(value);
-      return Number.isFinite(numberValue) && numberValue >= 0;
-    }
-    return typeof value === 'string' ? value.trim().length > 0 : value !== undefined && value !== null;
-  });
-}
-
-export function periksaKeunikanData(
-  namaMember: string,
-  kontak: string,
-  existingMembers: Array<{ nama_member?: string; kontak?: string }>,
-): boolean {
-  const normalizedName = namaMember.trim().toLowerCase();
-  const normalizedContact = kontak.replace(/\D/g, '');
-  return !existingMembers.some(
-    (member) =>
-      member.nama_member?.trim().toLowerCase() === normalizedName ||
-      member.kontak?.replace(/\D/g, '') === normalizedContact,
-  );
-}
-
-export function periksaBentrok(input: {
-  sudahTerisiMember: boolean;
-  adaBookingAktif?: boolean;
-  sedangDitahanPembayaran: boolean;
-}): boolean {
-  return (
-    input.sudahTerisiMember ||
-    input.adaBookingAktif === true ||
-    input.sedangDitahanPembayaran
-  );
-}
-
-export function identifikasiMemberPerluDiingatkan(
-  status: string,
-): status is 'belum_membayar' | 'terlambat_membayar' {
-  return status === 'belum_membayar' || status === 'terlambat_membayar';
-}
-
 export function konfirmasiNonaktifkanMember<T>(member: T): T {
   return member;
-}
-
-export async function simpanMember(
-  client: PoolClient,
-  member: {
-    nama_member: string;
-    jenis_member: 'klub' | 'perorangan' | 'instansi';
-    nama_penanggung_jawab: string;
-    kontak: string;
-    tanggal_bergabung: string;
-    iuran_bulanan: number;
-  },
-): Promise<{
-  id_member: number;
-  nama_member: string;
-  jenis_member: 'klub' | 'perorangan' | 'instansi';
-  nama_penanggung_jawab: string;
-  kontak: string;
-  tanggal_bergabung: string;
-  iuran_bulanan: number;
-  status: string;
-}> {
-  const result = await client.query(
-    `INSERT INTO member (
-       nama_member, jenis_member, nama_penanggung_jawab, kontak,
-       tanggal_bergabung, iuran_bulanan, status
-     )
-     VALUES ($1, $2, $3, $4, $5, $6, 'aktif')
-     RETURNING id_member, nama_member, jenis_member, nama_penanggung_jawab, kontak,
-               TO_CHAR(tanggal_bergabung, 'YYYY-MM-DD') AS tanggal_bergabung,
-               iuran_bulanan::float8 AS iuran_bulanan, status`,
-    [
-      member.nama_member.trim(),
-      member.jenis_member,
-      member.nama_penanggung_jawab.trim(),
-      member.kontak.trim(),
-      member.tanggal_bergabung,
-      member.iuran_bulanan,
-    ],
-  );
-  if (!result.rows[0]) throw new Error('Member baru tidak berhasil disimpan.');
-  return result.rows[0];
-}
-
-// SD-UC05-03 pesan 14: lepasJadwalMember()
-export async function lepasJadwalMember(client: PoolClient, idMember: number): Promise<void> {
-  await client.query(
-    `UPDATE jadwal_lapangan SET id_member = NULL, status = 'kosong' WHERE id_member = $1`,
-    [idMember],
-  );
-}
-
-export function ubahStatusSlot<T>(slot: T): T {
-  return slot;
-}
-
-export function lihatJadwalPenyewaan<T>(jadwal: T): T {
-  return jadwal;
-}
-
-export function ambilJadwalMingguan<T>(jadwal: T): T {
-  return jadwal;
-}
-
-export function tampilkanJadwalMingguan<T>(jadwal: T): T {
-  return jadwal;
-}
-
-export function simpanSlot<T>(slot: T): T {
-  return slot;
-}
-
-export function simpanJadwal<T>(jadwal: T): T {
-  return jadwal;
-}
-
-export function batalkanPesanan<T>(pemesanan: T): T {
-  return pemesanan;
-}
-
-export function catatPembatalan<T>(pembatalan: T): T {
-  return pembatalan;
-}
-
-export function lihatPembayaranMember<T>(pembayaran: T): T {
-  return pembayaran;
-}
-
-export function ambilDaftarPembayaran<T>(pembayaran: T): T {
-  return pembayaran;
-}
-
-export function simpanStatusPembayaran<T>(pembayaran: T): T {
-  return pembayaran;
-}
-
-export function periksaStatusPembayaran<T>(pembayaran: T): T {
-  return pembayaran;
-}
-
-export async function simpanNotifikasi(
-  db: Pool | PoolClient,
-  idPembayaranMember: number,
-  jenis: string,
-  pesan: string,
-): Promise<void> {
-  await db.query(
-    `INSERT INTO notifikasi (id_pembayaran_member, jenis, pesan)
-       VALUES ($1, $2, $3)`,
-    [idPembayaranMember, jenis, pesan],
-  );
-}
-
-export async function hapusDataNotifikasi(
-  db: Pool | PoolClient,
-  idPembayaranMember: number,
-): Promise<void> {
-  await db.query('DELETE FROM notifikasi WHERE id_pembayaran_member = $1', [
-    idPembayaranMember,
-  ]);
-}
-
-export function tampilkanDaftarNotifikasi<T>(notifikasi: T): T {
-  return notifikasi;
-}
-
-export function tampilkanRingkasanNotifikasi<T>(notifikasi: T): T {
-  return notifikasi;
-}
-
-export function tampilkanPemberitahuanBerhasil<T>(hasil: T): T {
-  return hasil;
-}
-
-export function ubahStatusPembayaran<T>(pembayaran: T): T {
-  return pembayaran;
-}
-
-export function tampilkanDaftarPembayaran<T>(pembayaran: T): T {
-  return pembayaran;
-}
-
-export function perbaruiJadwalWebsite<T>(jadwal: T): T {
-  return jadwal;
-}
-
-export function selectRecentMemberPaymentHistory<
-  T extends { id_pembayaran_member: number; periode: string },
->(history: T[]): T[] {
-  const seenPeriods = new Set<string>();
-  return [...history]
-    .sort(
-      (a, b) =>
-        b.periode.localeCompare(a.periode) ||
-        b.id_pembayaran_member - a.id_pembayaran_member,
-    )
-    .filter((item) => {
-      if (seenPeriods.has(item.periode)) return false;
-      seenPeriods.add(item.periode);
-      return true;
-    })
-    .slice(0, 3);
-}
-
-async function syncMissingNotifications(): Promise<void> {
-  // Pastikan setiap tagihan belum/terlambat membayar memiliki entri notifikasi
-  const pendingRows = await pool.query(
-    `SELECT pm.id_pembayaran_member, TO_CHAR(pm.periode, 'YYYY-MM-DD') AS periode, pm.status
-     FROM pembayaran_member pm
-     LEFT JOIN notifikasi n ON n.id_pembayaran_member = pm.id_pembayaran_member
-     WHERE pm.status IN ('belum_membayar', 'terlambat_membayar') AND n.id_notifikasi IS NULL`,
-  );
-
-  for (const row of pendingRows.rows) {
-    if (!identifikasiMemberPerluDiingatkan(row.status)) continue;
-    const labelPeriode = formatMonthYearFromIso(row.periode);
-    const pesan =
-      row.status === 'terlambat_membayar'
-        ? `Iuran ${labelPeriode} melewati jatuh tempo`
-        : `Iuran ${labelPeriode} belum dibayar`;
-    await simpanNotifikasi(pool, row.id_pembayaran_member, row.status, pesan);
-  }
 }
 
 function setSessionCookie(response: Response, token: string): void {
@@ -555,7 +322,7 @@ export function createAdminRouter(
   // GET /api/admin/dashboard
   router.get('/dashboard', async (_request, response) => {
     try {
-      await syncMissingNotifications();
+      await Sistem.sinkronkanNotifikasi(pool);
 
       const todayIso = getTodayIso();
       const todayHari = getHariFromDateStr(todayIso);
@@ -644,7 +411,7 @@ export function createAdminRouter(
   // GET /api/admin/notifications/count
   router.get('/notifications/count', async (_request, response) => {
     try {
-      await syncMissingNotifications();
+      await Sistem.sinkronkanNotifikasi(pool);
       const countRes = await pool.query(
         `SELECT COUNT(*)::int AS total
          FROM pembayaran_member
@@ -660,22 +427,8 @@ export function createAdminRouter(
   // GET /api/admin/notifikasi
   router.get('/notifikasi', async (_request, response) => {
     try {
-      await syncMissingNotifications();
-      const res = await pool.query(
-        `SELECT DISTINCT ON (pm.id_pembayaran_member)
-                n.id_notifikasi, n.id_pembayaran_member, pm.status AS jenis, n.pesan,
-                pm.id_member, TO_CHAR(pm.periode, 'YYYY-MM-DD') AS periode,
-                TO_CHAR(pm.jatuh_tempo, 'YYYY-MM-DD') AS jatuh_tempo,
-                pm.nominal::float8 AS nominal,
-                m.nama_member, m.nama_penanggung_jawab
-         FROM notifikasi n
-         JOIN pembayaran_member pm ON pm.id_pembayaran_member = n.id_pembayaran_member
-         JOIN member m ON m.id_member = pm.id_member
-         WHERE pm.status IN ('belum_membayar', 'terlambat_membayar')
-         ORDER BY pm.id_pembayaran_member, n.id_notifikasi DESC`,
-      );
-      response.json({
-        items: tampilkanDaftarNotifikasi(periksaStatusPembayaran(res.rows)),
+      await Sistem.lihatNotifikasi(pool, (items) => {
+        response.json({ items });
       });
     } catch (error) {
       console.error('Error GET /api/admin/notifikasi:', error);
@@ -711,36 +464,10 @@ export function createAdminRouter(
   router.get('/members', async (request, response) => {
     const q = typeof request.query.q === 'string' ? request.query.q.trim() : '';
     try {
-      const params: unknown[] = [];
-      let whereClause = '';
-      if (q) {
-        params.push(`%${q}%`);
-        whereClause = `WHERE m.nama_member ILIKE $1 OR m.kontak ILIKE $1 OR m.nama_penanggung_jawab ILIKE $1`;
-      }
-
-      const [membersRes, memberSchedulesRes, lapanganRes, sesiRes, allJadwalRes] =
-        await Promise.all([
-          pool.query(
-            `SELECT m.id_member, m.nama_member, m.jenis_member, m.nama_penanggung_jawab,
-                    m.kontak, TO_CHAR(m.tanggal_bergabung, 'YYYY-MM-DD') AS tanggal_bergabung,
-                    m.iuran_bulanan::float8 AS iuran_bulanan, m.status
-             FROM member m
-             ${whereClause}
-             ORDER BY CASE WHEN m.status = 'aktif' THEN 0 ELSE 1 END, m.id_member DESC`,
-            params,
-          ),
-          pool.query(
-            `SELECT j.id_jadwal, j.id_member, j.id_lapangan, l.nama_lapangan,
-                    j.id_sesi, s.nama_sesi, j.hari
-             FROM jadwal_lapangan j
-             JOIN lapangan l ON l.id_lapangan = j.id_lapangan
-             JOIN sesi s ON s.id_sesi = j.id_sesi
-             WHERE j.id_member IS NOT NULL AND j.status = 'terisi_member'
-             ORDER BY l.id_lapangan ASC, s.jam_mulai ASC`,
-          ),
-          pool.query('SELECT id_lapangan, kode, nama_lapangan FROM lapangan WHERE aktif = 1 ORDER BY id_lapangan ASC'),
-          pool.query('SELECT id_sesi, nama_sesi, durasi_jam::float8 AS durasi_jam FROM sesi ORDER BY jam_mulai ASC'),
-          pool.query(
+      const [lapanganRes, sesiRes, allJadwalRes] = await Promise.all([
+        pool.query('SELECT id_lapangan, kode, nama_lapangan FROM lapangan WHERE aktif = 1 ORDER BY id_lapangan ASC'),
+        pool.query('SELECT id_sesi, nama_sesi, durasi_jam::float8 AS durasi_jam FROM sesi ORDER BY jam_mulai ASC'),
+        pool.query(
             `SELECT j.id_jadwal, j.id_lapangan, l.nama_lapangan, j.id_sesi, s.nama_sesi,
                     j.hari, j.id_member, j.status
              FROM jadwal_lapangan j
@@ -753,34 +480,18 @@ export function createAdminRouter(
                       END,
                       s.jam_mulai ASC`,
           ),
-        ]);
+      ]);
 
-      const scheduleMap = new Map<number, typeof memberSchedulesRes.rows>();
-      for (const s of memberSchedulesRes.rows) {
-        const list = scheduleMap.get(s.id_member) || [];
-        list.push(s);
-        scheduleMap.set(s.id_member, list);
-      }
-
-      const currentPeriod = getCurrentJakartaPeriod();
-      const members = membersRes.rows.map((m) => {
-        const jadwal = scheduleMap.get(m.id_member) || [];
-        const scheduleDays = jadwal.map((slot) => slot.hari);
-        return {
-          ...m,
-          jadwal,
-          sesi_per_minggu: getWeeklySessionCount(scheduleDays),
-          periode_iuran_ini: currentPeriod,
-          iuran_periode_ini: calculateMemberMonthlyDues(scheduleDays),
-        };
-      });
-
-      response.json({
-        members,
-        lapangan: lapanganRes.rows,
-        sesi: sesiRes.rows,
-        jadwal_options: allJadwalRes.rows,
-      });
+      const kirim = (members: Record<string, any>[]) => {
+        response.json({
+          members,
+          lapangan: lapanganRes.rows,
+          sesi: sesiRes.rows,
+          jadwal_options: allJadwalRes.rows,
+        });
+      };
+      if (q) await Sistem.cariMember(pool, q, kirim);
+      else await Sistem.lihatDataMember(pool, kirim);
     } catch (error) {
       console.error('Error GET /api/admin/members:', error);
       response.status(500).json({ error: 'Gagal memuat daftar member.' });
@@ -789,178 +500,17 @@ export function createAdminRouter(
 
   // POST /api/admin/members
   router.post('/members', async (request, response) => {
-    const {
-      nama_member,
-      jenis_member,
-      nama_penanggung_jawab,
-      kontak,
-      tanggal_bergabung,
-      iuran_bulanan,
-      jadwal_ids,
-    } = request.body ?? {};
-
-    if (
-      !periksaKelengkapanData({
-        nama_member,
-        jenis_member,
-        nama_penanggung_jawab,
-        kontak,
-        tanggal_bergabung,
-        iuran_bulanan,
-      })
-    ) {
-      response.status(400).json({ error: 'Lengkapi seluruh data wajib member dengan benar.' });
-      return;
-    }
-
-    const slotIds: number[] = Array.isArray(jadwal_ids)
-      ? Array.from(new Set(jadwal_ids.map(Number).filter((n) => Number.isInteger(n) && n > 0)))
-      : [];
-
-    const client = await connectClient();
     try {
-      await client.query('BEGIN');
-      let scheduleDays: string[] = [];
-      const normalizedContact = kontak.replace(/\D/g, '');
-
-      const dupRes = await client.query(
-        `SELECT id_member, nama_member, kontak FROM member
-         WHERE LOWER(TRIM(nama_member)) = LOWER($1)
-            OR REGEXP_REPLACE(kontak, '[^0-9]', '', 'g') = $2`,
-        [nama_member.trim(), normalizedContact],
-      );
-      if (!periksaKeunikanData(nama_member, kontak, dupRes.rows)) {
-        await client.query('ROLLBACK');
-        response.status(409).json({
-          error: 'Nama member atau nomor kontak sudah terdaftar.',
-          duplicate_fields: {
-            nama_member: dupRes.rows.some(
-              (member) => member.nama_member?.trim().toLowerCase() === nama_member.trim().toLowerCase(),
-            ),
-            kontak: dupRes.rows.some(
-              (member) => member.kontak?.replace(/\D/g, '') === normalizedContact,
-            ),
-          },
-        });
-        return;
-      }
-
-      if (slotIds.length > 0) {
-        const selectedJadwalRes = await client.query<{
-          id_jadwal: number;
-          hari: string;
-          status: string;
-        }>(
-          `SELECT id_jadwal, hari, status
-           FROM jadwal_lapangan
-           WHERE id_jadwal = ANY($1::int[])
-           ORDER BY id_jadwal
-           FOR UPDATE`,
-          [slotIds],
-        );
-        if (selectedJadwalRes.rows.length !== slotIds.length) {
-          await client.query('ROLLBACK');
-          response.status(400).json({ error: 'Salah satu jadwal yang dipilih tidak ditemukan.' });
-          return;
-        }
-
-        const bookedCheck = await client.query(
-          `SELECT id_pemesanan FROM pesanan
-           WHERE id_jadwal = ANY($1::int[])
-             AND status_pesanan = 'aktif'
-             AND tanggal_main >= CURRENT_DATE
-           LIMIT 1`,
-          [slotIds],
-        );
-        const pendingCheck = await client.query(
-          `SELECT id_pembayaran FROM pembayaran
-           WHERE id_jadwal = ANY($1::int[])
-             AND status = 'pending'
-             AND tanggal_main >= CURRENT_DATE
-           LIMIT 1`,
-          [slotIds],
-        );
-        if (
-          periksaBentrok({
-            sudahTerisiMember: selectedJadwalRes.rows.some(
-              (slot) => slot.status === 'terisi_member',
-            ),
-            adaBookingAktif: bookedCheck.rows.length > 0,
-            sedangDitahanPembayaran: pendingCheck.rows.length > 0,
-          })
-        ) {
-          await client.query('ROLLBACK');
-          response.status(409).json({
-            error: 'Salah satu jadwal sudah terisi atau sedang digunakan pengunjung.',
-          });
-          return;
-        }
-
-        scheduleDays = selectedJadwalRes.rows.map((slot) => slot.hari);
-      }
-
-      const periodeDate = `${String(tanggal_bergabung).slice(0, 7)}-01`;
-      const nominalIuran = calculateMemberMonthlyDues(scheduleDays);
-
-      const newMember = await simpanMember(client, {
-        nama_member,
-        jenis_member,
-        nama_penanggung_jawab,
-        kontak,
-        tanggal_bergabung,
-        iuran_bulanan: nominalIuran,
+      await Sistem.simpanDataMember(connectClient, request.body ?? {}, (member) => {
+        response.status(201).json({ member });
       });
-
-      if (slotIds.length > 0) {
-        await client.query(
-          `UPDATE jadwal_lapangan
-           SET id_member = $1, status = 'terisi_member'
-           WHERE id_jadwal = ANY($2::int[])`,
-          [newMember.id_member, slotIds],
-        );
-      }
-
-      // Buat tagihan iuran periode bulan berjalan
-      const jatuhTempoDate = `${String(tanggal_bergabung).slice(0, 7)}-10`;
-      const payInsert = await client.query(
-        `INSERT INTO pembayaran_member (id_member, periode, nominal, jatuh_tempo, status)
-         VALUES ($1, $2, $3, $4, 'belum_membayar')
-         RETURNING id_pembayaran_member`,
-        [newMember.id_member, periodeDate, nominalIuran, jatuhTempoDate],
-      );
-
-      await client.query(
-        `INSERT INTO notifikasi (id_pembayaran_member, jenis, pesan)
-         VALUES ($1, 'belum_membayar', $2)`,
-        [
-          payInsert.rows[0].id_pembayaran_member,
-          `Iuran ${formatMonthYearFromIso(periodeDate)} belum dibayar`,
-        ],
-      );
-
-      await client.query('COMMIT');
-      response.status(201).json({ member: newMember });
     } catch (error) {
-      await client.query('ROLLBACK');
-      const databaseError = error as { code?: string; constraint?: string };
-      if (
-        databaseError.code === '23505' &&
-        (databaseError.constraint === 'member_nama_member_key' ||
-          databaseError.constraint === 'member_kontak_key')
-      ) {
-        response.status(409).json({
-          error: 'Nama member atau nomor kontak sudah terdaftar.',
-          duplicate_fields: {
-            nama_member: databaseError.constraint === 'member_nama_member_key',
-            kontak: databaseError.constraint === 'member_kontak_key',
-          },
-        });
+      if (error instanceof ErrorBisnis) {
+        response.status(error.status).json(error.body);
         return;
       }
       console.error('Error POST /api/admin/members:', error);
       response.status(500).json({ error: 'Gagal menambahkan member baru.' });
-    } finally {
-      client.release();
     }
   });
 
@@ -1020,7 +570,7 @@ export function createAdminRouter(
            AND id_member <> $3`,
         [nama_member.trim(), normalizedContact, idMember],
       );
-      if (!periksaKeunikanData(nama_member, kontak, dupRes.rows)) {
+      if (!Sistem.periksaKeunikanData(nama_member, kontak, dupRes.rows)) {
         await client.query('ROLLBACK');
         response.status(409).json({
           error: 'Nama member atau nomor kontak sudah digunakan oleh member lain.',
@@ -1148,33 +698,17 @@ export function createAdminRouter(
       return;
     }
 
-    const client = await pool.connect();
     try {
-      await client.query('BEGIN');
-      const updateRes = await client.query(
-        `UPDATE member SET status = $1 WHERE id_member = $2
-         RETURNING id_member, nama_member, status`,
-        [status, idMember],
-      );
-      if (updateRes.rows.length === 0) {
-        await client.query('ROLLBACK');
-        response.status(404).json({ error: 'Member tidak ditemukan.' });
+      if (status === 'aktif') await Sistem.aktifkanMember(connectClient, idMember);
+      else await Sistem.nonaktifkanMember(connectClient, idMember);
+      response.json({ member: { id_member: idMember, status } });
+    } catch (error) {
+      if (error instanceof ErrorBisnis) {
+        response.status(error.status).json(error.body);
         return;
       }
-
-      if (status === 'nonaktif') {
-        // Lepas slot jadwal tetap saat member dinonaktifkan, riwayat pembayaran tetap dipertahankan
-        await lepasJadwalMember(client, idMember);
-      }
-
-      await client.query('COMMIT');
-      response.json({ member: updateRes.rows[0] });
-    } catch (error) {
-      await client.query('ROLLBACK');
       console.error('Error PATCH /api/admin/members/:id/status:', error);
       response.status(500).json({ error: 'Gagal mengubah status member.' });
-    } finally {
-      client.release();
     }
   });
 
@@ -1189,156 +723,7 @@ export function createAdminRouter(
     try {
       await syncExpiredPendingPaymentsWithGateway();
 
-      const [lapanganRes, sesiRes, jadwalRes, pendingRes, bookedRes, membersRes, memberPayRes] =
-        await Promise.all([
-          pool.query('SELECT id_lapangan, kode, nama_lapangan FROM lapangan WHERE aktif = 1 ORDER BY id_lapangan ASC'),
-          pool.query('SELECT id_sesi, nama_sesi, durasi_jam::float8 AS durasi_jam FROM sesi ORDER BY jam_mulai ASC'),
-          pool.query(
-            `SELECT j.id_jadwal, j.id_lapangan, l.nama_lapangan, j.id_sesi, s.nama_sesi,
-                    s.durasi_jam::float8 AS durasi_jam,
-                    j.hari, j.id_member, j.status, j.catatan,
-                    m.nama_member, m.nama_penanggung_jawab, m.kontak AS member_kontak, m.status AS member_status
-             FROM jadwal_lapangan j
-             JOIN lapangan l ON l.id_lapangan = j.id_lapangan AND l.aktif = 1
-             JOIN sesi s ON s.id_sesi = j.id_sesi
-             LEFT JOIN member m ON m.id_member = j.id_member`,
-          ),
-          pool.query(
-            `SELECT id_pembayaran, id_jadwal, TO_CHAR(tanggal_main, 'YYYY-MM-DD') AS tanggal_main,
-                    nama_pemesan, no_whatsapp, order_id, kedaluwarsa_pada
-             FROM pembayaran
-             WHERE status = 'pending' AND tanggal_main BETWEEN $1 AND $2`,
-            [weekStart, weekEnd],
-          ),
-          pool.query(
-            `SELECT pm.id_pemesanan, pm.kode_pemesanan, pm.id_jadwal,
-                    TO_CHAR(pm.tanggal_main, 'YYYY-MM-DD') AS tanggal_main,
-                    pm.nama_pemesan, pm.no_whatsapp, pm.status_pesanan, pm.status_pembayaran,
-                    pb.nominal::float8 AS nominal
-             FROM pesanan pm
-             JOIN pembayaran pb ON pb.id_pembayaran = pm.id_pembayaran
-             WHERE pm.status_pesanan = 'aktif' AND pm.tanggal_main BETWEEN $1 AND $2`,
-            [weekStart, weekEnd],
-          ),
-          pool.query(
-            `SELECT id_member, nama_member, status FROM member WHERE status = 'aktif' ORDER BY nama_member ASC`,
-          ),
-          pool.query(
-            `SELECT DISTINCT ON (id_member) id_member, status, metode_bayar
-             FROM pembayaran_member
-             ORDER BY id_member, periode DESC, id_pembayaran_member DESC`,
-          ),
-        ]);
-
-      const datesByHari: Record<string, string> = {};
-      DAYS_ORDER.forEach((hari, idx) => {
-        datesByHari[hari] = addDaysIso(weekStart, idx);
-      });
-
-      const pendingMap = new Map<string, (typeof pendingRes.rows)[number]>();
-      for (const p of pendingRes.rows) {
-        pendingMap.set(`${p.id_jadwal}:${p.tanggal_main}`, p);
-      }
-
-      const bookedMap = new Map<string, (typeof bookedRes.rows)[number]>();
-      for (const b of bookedRes.rows) {
-        bookedMap.set(`${b.id_jadwal}:${b.tanggal_main}`, b);
-      }
-
-      const memberPayMap = new Map<number, (typeof memberPayRes.rows)[number]>();
-      for (const mp of memberPayRes.rows) {
-        memberPayMap.set(mp.id_member, mp);
-      }
-
-      const slots = jadwalRes.rows.map((row) => {
-        const tanggalMain = datesByHari[row.hari];
-        const key = `${row.id_jadwal}:${tanggalMain}`;
-        const booked = bookedMap.get(key);
-        const pending = pendingMap.get(key);
-
-        let displayStatus: 'tersedia' | 'terisi_member' | 'terisi_visit' | 'menunggu_pembayaran' =
-          'tersedia';
-        let labelNama = 'SLOT';
-        let labelKeterangan = 'Tersedia';
-
-        if (row.status === 'terisi_member' && row.nama_member && row.member_status === 'aktif') {
-          displayStatus = 'terisi_member';
-          labelNama = row.nama_member;
-          labelKeterangan = 'Member';
-        } else if (booked) {
-          displayStatus = 'terisi_visit';
-          labelNama = String(booked.nama_pemesan || 'VISIT').trim().toUpperCase();
-          labelKeterangan = 'Visit';
-        } else if (pending) {
-          displayStatus = 'menunggu_pembayaran';
-          labelNama = 'MENUNGGU';
-          labelKeterangan = 'Pembayaran';
-        }
-
-        return {
-          id_jadwal: row.id_jadwal,
-          id_lapangan: row.id_lapangan,
-          nama_lapangan: row.nama_lapangan,
-          id_sesi: row.id_sesi,
-          nama_sesi: row.nama_sesi,
-          durasi_jam: row.durasi_jam,
-          hari: row.hari,
-          tanggal_main: tanggalMain,
-          id_member: row.id_member,
-          nama_member: row.nama_member,
-          catatan: row.catatan,
-          display_status: displayStatus,
-          label_nama: labelNama,
-          label_keterangan: labelKeterangan,
-          member_detail:
-            displayStatus === 'terisi_member' && row.id_member
-              ? {
-                  nama_penanggung_jawab: row.nama_penanggung_jawab ?? row.nama_member,
-                  kontak: row.member_kontak ?? '-',
-                  status_pembayaran: memberPayMap.get(row.id_member)?.status ?? 'belum_membayar',
-                  metode_bayar: memberPayMap.get(row.id_member)?.metode_bayar ?? null,
-                }
-              : null,
-          pemesanan: booked
-            ? {
-                id_pemesanan: booked.id_pemesanan,
-                kode_pemesanan: booked.kode_pemesanan,
-                nama_pemesan: booked.nama_pemesan,
-                no_whatsapp: booked.no_whatsapp,
-                tanggal_main: booked.tanggal_main,
-                durasi_jam: row.durasi_jam,
-                nominal: booked.nominal,
-                status_pembayaran: 'Lunas',
-                status_pesanan: 'Aktif',
-                metode: 'QRIS',
-              }
-            : null,
-          pembayaran_pending: pending
-            ? {
-                id_pembayaran: pending.id_pembayaran,
-                order_id: pending.order_id,
-                nama_pemesan: pending.nama_pemesan,
-                no_whatsapp: pending.no_whatsapp,
-                kedaluwarsa_pada: pending.kedaluwarsa_pada,
-              }
-            : null,
-        };
-      });
-
-      response.json(
-        tampilkanJadwalMingguan(
-          ambilJadwalMingguan(
-            lihatJadwalPenyewaan({
-              weekStart,
-              weekEnd,
-              lapangan: lapanganRes.rows,
-              sesi: sesiRes.rows,
-              members: membersRes.rows,
-              slots,
-            }),
-          ),
-        ),
-      );
+      response.json(await Sistem.lihatJadwalPenyewaan(pool, weekStart, weekEnd));
     } catch (error) {
       console.error('Error GET /api/admin/jadwal:', error);
       response.status(500).json({ error: 'Gagal memuat jadwal penyewaan lapangan.' });
@@ -1356,7 +741,7 @@ export function createAdminRouter(
 
     if (
       status === 'terisi_member' &&
-      (!periksaKelengkapanData({ id_member }) ||
+      (!Sistem.periksaKelengkapanData({ id_member }) ||
         !id_member ||
         !Number.isInteger(Number(id_member)))
     ) {
@@ -1364,72 +749,23 @@ export function createAdminRouter(
       return;
     }
 
-    const client = await pool.connect();
     try {
       await syncExpiredPendingPaymentsWithGateway();
-      await client.query('BEGIN');
-
-      const slotRes = await client.query('SELECT id_jadwal FROM jadwal_lapangan WHERE id_jadwal = $1 FOR UPDATE', [
+      const jadwal = await Sistem.simpanSlot(() => pool.connect(), {
         idJadwal,
-      ]);
-      if (slotRes.rows.length === 0) {
-        await client.query('ROLLBACK');
-        response.status(404).json({ error: 'Slot jadwal tidak ditemukan.' });
+        status,
+        idMember: status === 'terisi_member' ? Number(id_member) : null,
+        catatan: typeof catatan === 'string' && catatan.trim() ? catatan.trim() : null,
+        tanggalMain: tanggal_main,
+      });
+      response.json({ jadwal });
+    } catch (error) {
+      if (error instanceof ErrorBisnis) {
+        response.status(error.status).json(error.body);
         return;
       }
-
-      if (status === 'terisi_member') {
-        const targetDateFilter = tanggal_main ? 'AND tanggal_main = $2' : 'AND tanggal_main >= CURRENT_DATE';
-        const filterParams = tanggal_main ? [idJadwal, tanggal_main] : [idJadwal];
-
-        const [bookedCheck, pendingCheck] = await Promise.all([
-          client.query(
-            `SELECT id_pemesanan FROM pesanan WHERE id_jadwal = $1 AND status_pesanan = 'aktif' ${targetDateFilter} LIMIT 1`,
-            filterParams,
-          ),
-          client.query(
-            `SELECT id_pembayaran FROM pembayaran WHERE id_jadwal = $1 AND status = 'pending' ${targetDateFilter} LIMIT 1`,
-            filterParams,
-          ),
-        ]);
-
-        if (
-          periksaBentrok({
-            sudahTerisiMember: bookedCheck.rows.length > 0,
-            sedangDitahanPembayaran: pendingCheck.rows.length > 0,
-          })
-        ) {
-          await client.query('ROLLBACK');
-          response.status(409).json({
-            error: 'Slot sudah terisi atau sedang ditahan untuk pembayaran pengunjung.',
-          });
-          return;
-        }
-      }
-
-      const updated = await client.query(
-        `UPDATE jadwal_lapangan
-         SET status = $1,
-             id_member = $2,
-             catatan = $3
-         WHERE id_jadwal = $4
-         RETURNING id_jadwal, status, id_member, catatan`,
-        [
-          ubahStatusSlot(status),
-          status === 'terisi_member' ? Number(id_member) : null,
-          typeof catatan === 'string' && catatan.trim() ? catatan.trim() : null,
-          idJadwal,
-        ],
-      );
-
-      await client.query('COMMIT');
-      response.json({ jadwal: simpanJadwal(simpanSlot(updated.rows[0])) });
-    } catch (error) {
-      await client.query('ROLLBACK');
       console.error('Error PUT /api/admin/jadwal/:idJadwal:', error);
       response.status(500).json({ error: 'Gagal menyimpan perubahan slot jadwal.' });
-    } finally {
-      client.release();
     }
   });
 
@@ -1447,22 +783,12 @@ export function createAdminRouter(
     }
 
     try {
-      const result = await pool.query(
-        `UPDATE pesanan
-         SET status_pesanan = 'dibatalkan',
-             dibatalkan_pada = CURRENT_TIMESTAMP,
-             catatan_pembatalan = $1
-         WHERE id_pemesanan = $2 AND status_pesanan = 'aktif'
-         RETURNING id_pemesanan, kode_pemesanan, status_pesanan`,
-        [catatPembatalan(catatanPembatalan) || 'Dibatalkan oleh Administrator', idpesanan],
-      );
-
-      if (result.rows.length === 0) {
+      const pemesanan = await Sistem.batalkanPesanan(pool, idpesanan, catatanPembatalan);
+      if (!pemesanan) {
         response.status(404).json({ error: 'pesanan aktif tidak ditemukan.' });
         return;
       }
-
-      response.json({ pemesanan: batalkanPesanan(result.rows[0]) });
+      response.json({ pemesanan });
     } catch (error) {
       console.error('Error POST /api/admin/pemesanan/:idpesanan/batalkan:', error);
       response.status(500).json({ error: 'Gagal membatalkan pemesanan.' });
@@ -1602,71 +928,10 @@ export function createAdminRouter(
          ORDER BY periode DESC`,
       );
 
-      const allHistoryRes = await pool.query(
-        `SELECT id_pembayaran_member, id_member, TO_CHAR(periode, 'YYYY-MM-DD') AS periode,
-                nominal::float8 AS nominal,
-                TO_CHAR(tanggal_bayar, 'YYYY-MM-DD') AS tanggal_bayar,
-                status
-         FROM pembayaran_member
-         ORDER BY tanggal_bayar DESC NULLS LAST, periode DESC, id_pembayaran_member DESC`,
-      );
-
-      const historyByMember = new Map<number, typeof allHistoryRes.rows>();
-      for (const h of allHistoryRes.rows) {
-        const list = historyByMember.get(h.id_member) || [];
-        list.push(h);
-        historyByMember.set(h.id_member, list);
-      }
-
-      const conditions: string[] = [];
-      const params: unknown[] = [];
-      let idx = 1;
-
-      if (q) {
-        conditions.push(`(m.nama_member ILIKE $${idx} OR m.kontak ILIKE $${idx} OR m.nama_penanggung_jawab ILIKE $${idx})`);
-        params.push(`%${q}%`);
-        idx++;
-      }
-      if (statusFilter && ['sudah_membayar', 'belum_membayar', 'terlambat_membayar'].includes(statusFilter)) {
-        conditions.push(`pm.status = $${idx}`);
-        params.push(statusFilter);
-        idx++;
-      }
-      if (periodeFilter && /^\d{4}-\d{2}-\d{2}$/.test(periodeFilter)) {
-        conditions.push(`pm.periode = $${idx}`);
-        params.push(periodeFilter);
-        idx++;
-      }
-
-      const whereSql = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
       const summaryWhereSql = periodeFilter && /^\d{4}-\d{2}-\d{2}$/.test(periodeFilter) ? 'WHERE periode = $1' : '';
       const summaryParams = periodeFilter && /^\d{4}-\d{2}-\d{2}$/.test(periodeFilter) ? [periodeFilter] : [];
 
-      const [itemsRes, summaryRes] = await Promise.all([
-        pool.query(
-          `SELECT pm.id_pembayaran_member, pm.id_member,
-                  m.nama_member, m.nama_penanggung_jawab, m.kontak,
-                  TO_CHAR(pm.periode, 'YYYY-MM-DD') AS periode,
-                  pm.nominal::float8 AS nominal,
-                  TO_CHAR(pm.jatuh_tempo, 'YYYY-MM-DD') AS jatuh_tempo,
-                  pm.status,
-                  TO_CHAR(pm.tanggal_bayar, 'YYYY-MM-DD') AS tanggal_bayar,
-                  pm.metode_bayar, pm.bukti_pembayaran, pm.catatan,
-                  a.nama_lengkap AS nama_admin_pencatat
-           FROM pembayaran_member pm
-           JOIN member m ON m.id_member = pm.id_member
-           LEFT JOIN administrator a ON a.id_admin = pm.id_admin_pencatat
-           ${whereSql}
-           ORDER BY pm.periode DESC,
-                    CASE pm.status
-                      WHEN 'terlambat_membayar' THEN 0
-                      WHEN 'belum_membayar' THEN 1
-                      ELSE 2
-                    END,
-                    pm.jatuh_tempo ASC, pm.id_pembayaran_member DESC`,
-          params,
-        ),
-        pool.query(
+      const summaryRes = await pool.query(
           `SELECT
              COUNT(*) FILTER (WHERE status = 'sudah_membayar')::int AS sudah_membayar,
              COUNT(*) FILTER (WHERE status = 'belum_membayar')::int AS belum_membayar,
@@ -1674,25 +939,22 @@ export function createAdminRouter(
            FROM pembayaran_member
            ${summaryWhereSql}`,
           summaryParams,
-        ),
-      ]);
-
-      const items = itemsRes.rows.map((item) => ({
-        ...item,
-        riwayat: selectRecentMemberPaymentHistory(
-          historyByMember.get(item.id_member) || [],
-        ),
-      }));
-
-      response.json({
-        summary: summaryRes.rows[0] || {
-          sudah_membayar: 0,
-          belum_membayar: 0,
-          terlambat_membayar: 0,
+        );
+      await Sistem.lihatPembayaranMember(
+        pool,
+        { q, status: statusFilter, periode: periodeFilter },
+        (items) => {
+          response.json({
+            summary: summaryRes.rows[0] || {
+              sudah_membayar: 0,
+              belum_membayar: 0,
+              terlambat_membayar: 0,
+            },
+            periodes: periodesRes.rows.map((r) => r.periode),
+            items,
+          });
         },
-        periodes: periodesRes.rows.map((r) => r.periode),
-        items: tampilkanDaftarPembayaran(ambilDaftarPembayaran(lihatPembayaranMember(items))),
-      });
+      );
     } catch (error) {
       console.error('Error GET /api/admin/pembayaran-member:', error);
       response.status(500).json({ error: 'Gagal memuat data pembayaran member.' });
@@ -1723,75 +985,23 @@ export function createAdminRouter(
       return;
     }
 
-    const client = await pool.connect();
     try {
-      await client.query('BEGIN');
-
-      const updateRes = await client.query(
-        `UPDATE pembayaran_member
-         SET status = $1,
-             tanggal_bayar = $2,
-             metode_bayar = $3,
-             bukti_pembayaran = $4,
-             catatan = $5,
-             id_admin_pencatat = $6
-         WHERE id_pembayaran_member = $7
-         RETURNING id_pembayaran_member, TO_CHAR(periode, 'YYYY-MM-DD') AS periode, status`,
-        [
-          status,
-          status === 'sudah_membayar' ? tanggal_bayar : null,
-          metode_bayar || null,
-          typeof bukti_pembayaran === 'string' && bukti_pembayaran.trim()
-            ? bukti_pembayaran.trim()
-            : null,
-          typeof catatan === 'string' && catatan.trim() ? catatan.trim() : null,
-          request.admin?.id_admin ?? null,
-          idPembayaranMember,
-        ],
-      );
-
-      if (updateRes.rows.length === 0) {
-        await client.query('ROLLBACK');
+      await Sistem.simpanStatusPembayaran(pool, idPembayaranMember, {
+        status,
+        tanggal_bayar,
+        metode_bayar,
+        bukti_pembayaran,
+        catatan,
+        idAdmin: request.admin?.id_admin ?? null,
+      });
+      response.json({ pembayaran_member: { id_pembayaran_member: idPembayaranMember, status } });
+    } catch (error) {
+      if (error instanceof DataPembayaranTidakDitemukan) {
         response.status(404).json({ error: 'Data pembayaran member tidak ditemukan.' });
         return;
       }
-
-      const row = updateRes.rows[0];
-      if (status === 'sudah_membayar') {
-        // Notifikasi otomatis hilang saat status berubah menjadi sudah membayar
-        await hapusDataNotifikasi(client, idPembayaranMember);
-      } else {
-        const labelPeriode = formatMonthYearFromIso(row.periode);
-        const pesan =
-          status === 'terlambat_membayar'
-            ? `Iuran ${labelPeriode} melewati jatuh tempo`
-            : `Iuran ${labelPeriode} belum dibayar`;
-        const existingNotif = await client.query(
-          'SELECT id_notifikasi FROM notifikasi WHERE id_pembayaran_member = $1',
-          [idPembayaranMember],
-        );
-        if (existingNotif.rows.length > 0) {
-          await client.query(
-            'UPDATE notifikasi SET jenis = $1, pesan = $2 WHERE id_pembayaran_member = $3',
-            [status, pesan, idPembayaranMember],
-          );
-        } else {
-          await simpanNotifikasi(client, idPembayaranMember, status, pesan);
-        }
-      }
-
-      await client.query('COMMIT');
-      response.json({
-        pembayaran_member: tampilkanPemberitahuanBerhasil(
-          ubahStatusPembayaran(simpanStatusPembayaran(updateRes.rows[0])),
-        ),
-      });
-    } catch (error) {
-      await client.query('ROLLBACK');
       console.error('Error PUT /api/admin/pembayaran-member/:id:', error);
       response.status(500).json({ error: 'Gagal memperbarui status pembayaran member.' });
-    } finally {
-      client.release();
     }
   });
 

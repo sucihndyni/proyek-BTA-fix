@@ -1,23 +1,18 @@
 import React, { useEffect, useState } from 'react';
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
-import { PublicFooter } from './components/common/PublicFooter';
-import { PublicNavbar } from './components/common/PublicNavbar';
 import { FALLBACK_BOOTSTRAP } from './data/fallbackPublicData';
 import { AdminApp } from './pages/admin/AdminApp';
-import { BerandaPage } from './pages/public/HalamanBeranda';
 import { DataPemesanPage } from './pages/public/DataPemesanPage';
-import { FasilitasLapanganPage } from './pages/public/FasilitasLapanganPage';
 import { JadwalLapanganPage } from './pages/public/JadwalLapanganPage';
 import { PembayaranBerhasilPage } from './pages/public/PembayaranBerhasilPage';
 import { PembayaranQrisPage } from './pages/public/PembayaranQrisPage';
-import { ProfilLapanganPage } from './pages/public/ProfilLapanganPage';
 import {
-  ambilFasilitas,
-  ambilProfil,
   fetchPublicBootstrap,
   simpanPesanan,
   tampilkanPembayaranBerhasil,
 } from './services/publicApi';
+import { PublicLayout, type Tampil } from './model/HalamanWebsite';
+import { Sistem } from './model/Sistem';
 import type {
   PembayaranQris,
   PemesananSuccess,
@@ -52,65 +47,12 @@ function writeSessionJson<T>(key: string, value: T | null): void {
   }
 }
 
-const PublicLayout: React.FC<{
-  bootstrap: PublicBootstrapData;
-  children: React.ReactNode;
-}> = ({ bootstrap, children }) => (
-  <div className="min-h-screen flex flex-col bg-[var(--color-page)]">
-    <PublicNavbar />
-    <main className="flex-1 w-full">{children}</main>
-    <PublicFooter profil={bootstrap.profil} kontak={bootstrap.kontak} />
-  </div>
-);
-
-export function tampilkanHalamanUtama(
-  bootstrap: PublicBootstrapData,
-): React.ReactElement {
-  return (
-    <PublicLayout bootstrap={bootstrap}>
-      <BerandaPage
-        profil={bootstrap.profil}
-        kontak={bootstrap.kontak}
-        layanan={bootstrap.layanan}
-        jumlahLapangan={bootstrap.jumlah_lapangan}
-      />
-    </PublicLayout>
-  );
-}
-
-export function bukaHalamanUtama(
-  bootstrap: PublicBootstrapData,
-): React.ReactElement {
-  return tampilkanHalamanUtama(bootstrap);
-}
-
-export function lihatProfilLapangan(
-  bootstrap: PublicBootstrapData,
-): React.ReactElement {
-  return (
-    <PublicLayout bootstrap={bootstrap}>
-      <ProfilLapanganPage
-        profil={ambilProfil(bootstrap)}
-        layanan={bootstrap.layanan}
-      />
-    </PublicLayout>
-  );
-}
-
-export function lihatFasilitasLapangan(
-  bootstrap: PublicBootstrapData,
-): React.ReactElement {
-  return (
-    <PublicLayout bootstrap={bootstrap}>
-      <FasilitasLapanganPage fasilitas={ambilFasilitas(bootstrap)} />
-    </PublicLayout>
-  );
-}
-
-export function tampilkanFasilitasLapangan(
-  bootstrap: PublicBootstrapData,
-): React.ReactElement {
-  return lihatFasilitasLapangan(bootstrap);
+function render(aksi: (tampil: Tampil) => void): React.ReactElement {
+  let halaman!: React.ReactElement;
+  aksi((hasil) => {
+    halaman = hasil;
+  });
+  return halaman;
 }
 
 const AppRoutes: React.FC<{ bootstrap: PublicBootstrapData }> = ({ bootstrap }) => {
@@ -150,11 +92,11 @@ const AppRoutes: React.FC<{ bootstrap: PublicBootstrapData }> = ({ bootstrap }) 
 
   return (
     <Routes>
-      <Route path="/" element={bukaHalamanUtama(bootstrap)} />
-      <Route path="/profil" element={lihatProfilLapangan(bootstrap)} />
+      <Route path="/" element={render((t) => Sistem.bukaHalamanUtama(bootstrap, t))} />
+      <Route path="/profil" element={render((t) => Sistem.lihatProfilLapangan(bootstrap, t))} />
       <Route
         path="/fasilitas"
-        element={tampilkanFasilitasLapangan(bootstrap)}
+        element={render((t) => Sistem.lihatFasilitasLapangan(bootstrap, t))}
       />
       <Route
         path="/jadwal"

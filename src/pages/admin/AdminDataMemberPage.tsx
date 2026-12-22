@@ -1,27 +1,12 @@
+import { HalamanDataMember } from '../../model/HalamanDataMember';
+import { Sistem } from '../../model/Sistem';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { CircleAlert, Plus } from 'lucide-react';
 import { useSearchParams } from 'react-router-dom';
 import { AdminToast, type AdminToastState } from '../../components/admin/AdminToast';
 import {
-  aktifkanMember,
-  batalkanPengisian,
   cekDuplikatDataMember,
-  cariMember,
-  konfirmasiNonaktifkanMember,
-  lihatDataMember,
-  lihatSemuaMember,
-  simpanDataMember,
-  tambahMember,
-  tampilkanDaftarMember,
-  tampilkanDataMember,
-  tampilkanFormDataMember,
-  tampilkanKonfirmasiAktifkan,
-  tampilkanKonfirmasiNonaktif,
-  tampilkanNotifikasiBerhasil,
-  tampilkanPemberitahuanMemberTidakDitemukan,
-  tampilkanPeringatanDataDuplikat,
-  tampilkanPilihanTindakan,
   updateAdminMember,
 } from '../../services/adminApi';
 import type { AdminMemberItem, AdminMemberListResponse } from '../../types/admin';
@@ -113,6 +98,8 @@ export const AdminDataMemberPage: React.FC<AdminDataMemberPageProps> = ({
     kontak: boolean;
   } | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [keteranganTidakDitemukan, setKeteranganTidakDitemukan] = useState('Member tidak ditemukan.');
+  const [peringatanDuplikat, setPeringatanDuplikat] = useState('');
   const tampilkanSemuaRef = useRef(false);
 
   useEffect(() => {
@@ -135,12 +122,13 @@ export const AdminDataMemberPage: React.FC<AdminDataMemberPageProps> = ({
     setIsLoading(true);
     setErrorMessage('');
     try {
-      const response = query
-        ? await cariMember(query)
-        : tampilkanSemua
-          ? await lihatSemuaMember()
-          : await lihatDataMember();
-      setData(query ? tampilkanDataMember(response) : tampilkanDaftarMember(response));
+      if (query) {
+        await Sistem.cariMember(query, setData, setKeteranganTidakDitemukan);
+      } else if (tampilkanSemua) {
+        await Sistem.lihatSemuaMember(setData);
+      } else {
+        await Sistem.lihatDataMember(setData);
+      }
     } catch (error) {
       setErrorMessage(
         error instanceof Error ? error.message : 'Gagal memuat daftar member.',
@@ -149,6 +137,12 @@ export const AdminDataMemberPage: React.FC<AdminDataMemberPageProps> = ({
       setIsLoading(false);
     }
   }, [debouncedQuery]);
+
+  useEffect(() => {
+    if (duplicateMemberError) {
+      HalamanDataMember.tampilkanPeringatanDataDuplikat(setPeringatanDuplikat);
+    }
+  }, [duplicateMemberError]);
 
   useEffect(() => {
     void loadMembers(debouncedQuery);
@@ -206,7 +200,7 @@ export const AdminDataMemberPage: React.FC<AdminDataMemberPageProps> = ({
       return;
     }
 
-    setOpenMenuId(tampilkanPilihanTindakan(memberId));
+    HalamanDataMember.tampilkanPilihanTindakan(memberId, setOpenMenuId);
     if (!isSearchActive) {
       setMenuPosition(null);
       return;
@@ -285,7 +279,7 @@ export const AdminDataMemberPage: React.FC<AdminDataMemberPageProps> = ({
     setFormError('');
     setShowRequiredErrors(false);
     setDuplicateMemberError(null);
-    setFormMode(tampilkanFormDataMember(tambahMember()));
+    Sistem.tambahMember(setFormMode);
     setSearchParams({ mode: 'tambah' });
   };
 
@@ -392,19 +386,14 @@ export const AdminDataMemberPage: React.FC<AdminDataMemberPageProps> = ({
       };
 
       if (formMode === 'create') {
-        await simpanDataMember(payload);
-        setToast({
-          type: 'success',
-          variant: 'member',
-          message: tampilkanNotifikasiBerhasil('Data member berhasil ditambahkan'),
-        });
+        await Sistem.simpanDataMember(payload, (message) =>
+          setToast({ type: 'success', variant: 'member', message }),
+        );
       } else if (formMode) {
         await updateAdminMember(formMode.id_member, payload);
-        setToast({
-          type: 'success',
-          variant: 'member',
-          message: tampilkanNotifikasiBerhasil('Data member berhasil diperbarui'),
-        });
+        HalamanDataMember.tampilkanNotifikasiBerhasil('Data member berhasil diperbarui', (message) =>
+          setToast({ type: 'success', variant: 'member', message }),
+        );
       }
 
       closeForm();
@@ -444,17 +433,14 @@ export const AdminDataMemberPage: React.FC<AdminDataMemberPageProps> = ({
     const nextStatus = statusTarget.status === 'aktif' ? 'nonaktif' : 'aktif';
     try {
       await (nextStatus === 'aktif'
-        ? aktifkanMember(statusTarget.id_member)
-        : konfirmasiNonaktifkanMember(statusTarget.id_member));
-      setToast({
-        type: 'success',
-        message:
-          tampilkanNotifikasiBerhasil(
-            nextStatus === 'nonaktif'
-              ? `${statusTarget.nama_member} berhasil dinonaktifkan.`
-              : `${statusTarget.nama_member} berhasil diaktifkan kembali.`,
-          ),
-      });
+        ? Sistem.aktifkanMember(statusTarget.id_member)
+        : Sistem.nonaktifkanMember(statusTarget.id_member));
+      HalamanDataMember.tampilkanNotifikasiBerhasil(
+        nextStatus === 'nonaktif'
+          ? `${statusTarget.nama_member} berhasil dinonaktifkan.`
+          : `${statusTarget.nama_member} berhasil diaktifkan kembali.`,
+        (message) => setToast({ type: 'success', message }),
+      );
       setStatusTarget(null);
       await loadMembers(debouncedQuery);
       await onNotificationsUpdated?.();
@@ -493,9 +479,7 @@ export const AdminDataMemberPage: React.FC<AdminDataMemberPageProps> = ({
             role="alert"
             className="mb-[8px] rounded-[10px] border border-[#f4dfad] bg-[#fff3d1] px-[16px] py-[14px] text-[13px] leading-[20px] text-[#8b5b08]"
           >
-            {tampilkanPeringatanDataDuplikat(
-              'Nama member atau nomor kontak sudah terdaftar. Periksa kembali data.',
-            )}
+            {peringatanDuplikat}
           </div>
         )}
 
@@ -827,7 +811,7 @@ export const AdminDataMemberPage: React.FC<AdminDataMemberPageProps> = ({
               <button
                 type="button"
                 onClick={() => {
-                  batalkanPengisian();
+                  void Sistem.batalkanPengisian(setData);
                   closeForm();
                 }}
                 disabled={isSubmitting}
@@ -907,7 +891,7 @@ export const AdminDataMemberPage: React.FC<AdminDataMemberPageProps> = ({
               />
               <p className="mb-0 mt-[16px] text-[18px] font-semibold leading-[26px] text-[#1c2b24]">
                 {searchInput.trim()
-                  ? tampilkanPemberitahuanMemberTidakDitemukan()
+                  ? keteranganTidakDitemukan
                   : 'Belum ada data member.'}
               </p>
               <p className="mb-0 mt-[16px] text-[16px] leading-[24px] text-[#566359]">
@@ -1026,11 +1010,11 @@ export const AdminDataMemberPage: React.FC<AdminDataMemberPageProps> = ({
                               onClick={() => {
                                 setOpenMenuId(null);
                                 setMenuPosition(null);
-                                setStatusTarget(
-                                  member.status === 'aktif'
-                                    ? tampilkanKonfirmasiNonaktif(member)
-                                    : tampilkanKonfirmasiAktifkan(member),
-                                );
+                                if (member.status === 'aktif') {
+                                  HalamanDataMember.tampilkanKonfirmasiNonaktif(member, setStatusTarget);
+                                } else {
+                                  HalamanDataMember.tampilkanKonfirmasiAktifkan(member, setStatusTarget);
+                                }
                               }}
                               className={`block w-full px-4 py-2.5 text-left text-[13px] font-medium hover:bg-[#f4f5f1] ${
                                 member.status === 'aktif'
@@ -1060,11 +1044,11 @@ export const AdminDataMemberPage: React.FC<AdminDataMemberPageProps> = ({
                               onClick={() => {
                                 setOpenMenuId(null);
                                 setMenuPosition(null);
-                                setStatusTarget(
-                                  member.status === 'aktif'
-                                    ? tampilkanKonfirmasiNonaktif(member)
-                                    : tampilkanKonfirmasiAktifkan(member),
-                                );
+                                if (member.status === 'aktif') {
+                                  HalamanDataMember.tampilkanKonfirmasiNonaktif(member, setStatusTarget);
+                                } else {
+                                  HalamanDataMember.tampilkanKonfirmasiAktifkan(member, setStatusTarget);
+                                }
                               }}
                               className={`block w-full px-4 py-2.5 text-left text-[13px] font-medium hover:bg-[#f4f5f1] ${
                                 member.status === 'aktif'

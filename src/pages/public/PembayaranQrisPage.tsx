@@ -1,14 +1,12 @@
+import { HalamanJadwalLapangan } from '../../model/HalamanJadwalLapangan';
+import { Pembayaran } from '../../model/Pembayaran';
+import { Sistem } from '../../model/Sistem';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
 import { QRCodeSVG } from 'qrcode.react';
 import { Clock } from 'lucide-react';
 import { BookingStepper } from '../../components/common/BookingStepper';
 import { SlotSummaryCard } from '../../components/public/SlotSummaryCard';
-import {
-  batalkanPemesanan,
-  perbaruiStatusPembayaran,
-  tampilkanQRIS,
-} from '../../services/publicApi';
 import type {
   PembayaranQris,
   PemesananSuccess,
@@ -23,23 +21,8 @@ interface PembayaranQrisPageProps {
   onPaymentCleared: () => void;
 }
 
-export function tampilkanKonfirmasiPembatalan(
-  open: boolean,
-): boolean {
-  return open;
-}
 
-export function konfirmasiPembatalan(
-  orderId: string,
-): Promise<void> {
-  return batalkanPemesanan(orderId);
-}
 
-export function tampilkanPemberitahuanWaktuHabis(
-  message = 'Waktu pembayaran telah habis.',
-): string {
-  return message;
-}
 
 const PAYMENT_STEPS = [
   'Buka e-wallet atau m-banking yang mendukung QRIS.',
@@ -98,13 +81,13 @@ export const PembayaranQrisPage: React.FC<PembayaranQrisPageProps> = ({
   const checkStatusFromBackend = useCallback(async () => {
     if (!payment || hasCompletedRef.current) return;
     try {
-      const result = await perbaruiStatusPembayaran(payment.order_id);
+      const result = await Pembayaran.perbaruiStatusPembayaran(payment.order_id);
       if (hasCompletedRef.current) return;
 
       if (result.status === 'paid' && result.pemesanan) {
         hasCompletedRef.current = true;
         setPaymentStatus('paid');
-        onPaymentSuccess(result.pemesanan);
+        HalamanJadwalLapangan.tampilkanPembayaranBerhasil(result.pemesanan, onPaymentSuccess);
         navigate('/pembayaran/berhasil', { replace: true });
         return;
       }
@@ -173,14 +156,14 @@ export const PembayaranQrisPage: React.FC<PembayaranQrisPageProps> = ({
     paymentStatus === 'expired' ||
     paymentStatus === 'failed' ||
     paymentStatus === 'dibatalkan';
-  const qris = tampilkanQRIS(payment);
+  const qris = HalamanJadwalLapangan.tampilkanQRIS(payment);
   const isQrImageUrl = /^https?:\/\//i.test(qris.qris_data);
 
   const handleConfirmCancel = async () => {
     setCancelling(true);
     setCancelError('');
     try {
-      await konfirmasiPembatalan(payment.order_id);
+      await Sistem.konfirmasiPembatalan(payment.order_id);
       setCancelModalOpen(false);
       onPaymentCleared();
       navigate('/jadwal');
@@ -250,7 +233,7 @@ export const PembayaranQrisPage: React.FC<PembayaranQrisPageProps> = ({
                   Waktu pembayaran habis
                 </h2>
                 <p className="m-0 text-[16px] leading-[24px] text-[var(--color-muted)]">
-                  {tampilkanPemberitahuanWaktuHabis(
+                  {HalamanJadwalLapangan.tampilkanPemberitahuanWaktuHabis(
                     'Waktu pembayaran telah habis. Silakan lakukan pemesanan kembali.',
                   )}
                 </p>
@@ -404,7 +387,7 @@ export const PembayaranQrisPage: React.FC<PembayaranQrisPageProps> = ({
                   type="button"
                   onClick={() => {
                     setCancelError('');
-                    setCancelModalOpen(tampilkanKonfirmasiPembatalan(true));
+                    setCancelModalOpen(HalamanJadwalLapangan.tampilkanKonfirmasiPembatalan(true));
                   }}
                   className="bg-white border-[1.5px] border-[var(--color-navy)] hover:bg-[var(--color-page)] transition-colors text-[var(--color-navy)] text-[14px] font-semibold leading-[20px] min-h-[48px] px-[16px] rounded-full w-full cursor-pointer"
                 >

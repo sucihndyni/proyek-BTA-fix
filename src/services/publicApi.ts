@@ -3,7 +3,6 @@ import type {
   PembayaranQris,
   PublicBootstrapData,
   PublicScheduleResponse,
-  ProfilLapangan,
   JadwalSlotItem,
   SelectedBookingSlot,
   PemesananSuccess,
@@ -12,36 +11,6 @@ import {
   buildFallbackSchedule,
   FALLBACK_BOOTSTRAP,
 } from '../data/fallbackPublicData';
-
-export function ambilProfil(
-  bootstrap: PublicBootstrapData,
-): ProfilLapangan {
-  return bootstrap.profil;
-}
-
-export function ambilFasilitas(
-  bootstrap: PublicBootstrapData,
-) {
-  return bootstrap.fasilitas;
-}
-
-export function periksaTautan(kontak: { tautan_whatsapp: string | null }): boolean {
-  return Boolean(kontak?.tautan_whatsapp?.trim());
-}
-
-export function ambilTautan(kontak: { tautan_whatsapp: string | null }): string {
-  return periksaTautan(kontak)
-    ? String(kontak.tautan_whatsapp)
-    : 'https://wa.me/62895800790200';
-}
-
-export function arahkanKeWhatsApp(kontak: { tautan_whatsapp: string | null }): void {
-  window.open(ambilTautan(kontak), '_blank', 'noopener,noreferrer');
-}
-
-export function hubungiAdministrator(kontak: { tautan_whatsapp: string | null }): void {
-  arahkanKeWhatsApp(kontak);
-}
 
 export async function fetchPublicBootstrap(): Promise<PublicBootstrapData> {
   try {

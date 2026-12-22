@@ -5,7 +5,7 @@ import { checkDbHealth } from './db.js';
 import { adminRouter } from './routes/admin.js';
 import { publicRouter } from './routes/public.js';
 
-dotenv.config();
+dotenv.config({ path: new URL('../.env', import.meta.url) });
 
 const app = express();
 const port = Number(process.env.PORT || 3001);

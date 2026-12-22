@@ -1,12 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Bell } from 'lucide-react';
-import {
-  lihatNotifikasi,
-  periksaStatusPembayaran,
-  tampilkanDaftarNotifikasi,
-  tampilkanKeteranganTidakAdaNotifikasi,
-} from '../../services/adminApi';
+import { Sistem } from '../../model/Sistem';
 import type { AdminNotificationItem } from '../../types/admin';
 import { formatFullDateId } from '../../utils/dateFormat';
 
@@ -14,13 +9,13 @@ export const AdminNotifikasiPage: React.FC = () => {
   const [items, setItems] = useState<AdminNotificationItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState('');
+  const [keterangan, setKeterangan] = useState('Tidak ada notifikasi pengingat.');
 
   const loadNotifikasi = useCallback(async () => {
     setIsLoading(true);
     setErrorMessage('');
     try {
-      const response = await lihatNotifikasi();
-      setItems(tampilkanDaftarNotifikasi(periksaStatusPembayaran(response)));
+      await Sistem.lihatNotifikasi(setItems, setKeterangan);
     } catch (error) {
       setErrorMessage(
         error instanceof Error
@@ -74,7 +69,7 @@ export const AdminNotifikasiPage: React.FC = () => {
           <div className="flex min-h-[164px] w-full max-w-[805px] flex-col items-center justify-center rounded-[14px] border border-[#dde1d8] px-6 py-4 text-center">
             <Bell className="h-6 w-6 text-[#566359]" strokeWidth={2} />
             <p className="mb-0 mt-5 text-[15px] font-semibold leading-[22px] text-[#1c2b24]">
-              {tampilkanKeteranganTidakAdaNotifikasi('Tidak ada notifikasi pengingat.')}
+              {keterangan}
             </p>
             <p className="mb-0 mt-4 text-[14px] leading-[20px] text-[#566359]">
               Pengingat iuran yang belum dibayar akan muncul di sini.

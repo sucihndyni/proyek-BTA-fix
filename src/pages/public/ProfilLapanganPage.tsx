@@ -6,7 +6,7 @@ interface ProfilLapanganPageProps {
   layanan: LayananItem[];
 }
 
-export function tampilkanProfilLapangan({
+export function ProfilLapanganView({
   profil,
   layanan,
 }: ProfilLapanganPageProps): React.ReactElement {
@@ -80,6 +80,3 @@ export function tampilkanProfilLapangan({
     </div>
   );
 }
-
-export const ProfilLapanganPage: React.FC<ProfilLapanganPageProps> = (props) =>
-  tampilkanProfilLapangan(props);

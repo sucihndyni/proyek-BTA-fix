@@ -1,13 +1,10 @@
+import { HalamanJadwalLapangan } from '../../model/HalamanJadwalLapangan';
+import { JadwalLapangan } from '../../model/JadwalLapangan';
+import { Sistem } from '../../model/Sistem';
 import React, { useState } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
 import { BookingStepper } from '../../components/common/BookingStepper';
 import { SlotSummaryCard } from '../../components/public/SlotSummaryCard';
-import {
-  kirimDataPemesan,
-  tahanSesi,
-  tampilkanFormDataPemesan,
-  validasiDataPemesan,
-} from '../../services/publicApi';
 import type { PembayaranQris, SelectedBookingSlot } from '../../types/public';
 
 interface DataPemesanPageProps {
@@ -15,11 +12,6 @@ interface DataPemesanPageProps {
   onPaymentCreated: (payment: PembayaranQris) => void;
 }
 
-export function tampilkanPesanDataTidakValid(
-  message: string,
-): string {
-  return message;
-}
 
 export const DataPemesanPage: React.FC<DataPemesanPageProps> = ({
   selectedSlot,
@@ -36,7 +28,7 @@ export const DataPemesanPage: React.FC<DataPemesanPageProps> = ({
   }
 
   const validate = () => {
-    const next = validasiDataPemesan(namaLengkap, noWhatsapp);
+    const next = Sistem.validasiDataPemesan(namaLengkap, noWhatsapp);
     setErrors(next);
     return Object.keys(next).length === 0;
   };
@@ -50,7 +42,7 @@ export const DataPemesanPage: React.FC<DataPemesanPageProps> = ({
 
     setSubmitting(true);
     try {
-      const payment = await kirimDataPemesan({
+      const payment = await Sistem.kirimDataPemesan({
         id_jadwal: selectedSlot.id_jadwal,
         tanggal_main: selectedSlot.tanggal_main,
         nama_pemesan: namaLengkap.trim(),
@@ -60,7 +52,7 @@ export const DataPemesanPage: React.FC<DataPemesanPageProps> = ({
         durasi_jam: selectedSlot.durasi_jam,
         biaya_sewa: selectedSlot.biaya_sewa,
       });
-      onPaymentCreated(tahanSesi(payment));
+      onPaymentCreated(JadwalLapangan.tahanSesi(payment));
       navigate('/pembayaran');
     } catch (err) {
       setErrors({
@@ -122,7 +114,7 @@ export const DataPemesanPage: React.FC<DataPemesanPageProps> = ({
             />
             {errors.nama && (
               <p className="m-0 text-[12px] leading-[16px] text-[var(--color-red)]">
-                {tampilkanPesanDataTidakValid(errors.nama)}
+                {HalamanJadwalLapangan.tampilkanPesanDataTidakValid(errors.nama)}
               </p>
             )}
           </div>
@@ -151,7 +143,7 @@ export const DataPemesanPage: React.FC<DataPemesanPageProps> = ({
             />
             {errors.whatsapp && (
               <p className="m-0 text-[12px] leading-[16px] text-[var(--color-red)]">
-                {tampilkanPesanDataTidakValid(errors.whatsapp)}
+                {HalamanJadwalLapangan.tampilkanPesanDataTidakValid(errors.whatsapp)}
               </p>
             )}
           </div>
@@ -175,7 +167,7 @@ export const DataPemesanPage: React.FC<DataPemesanPageProps> = ({
         </form>
 
         <div className="md:col-span-4">
-          <SlotSummaryCard slot={tampilkanFormDataPemesan(selectedSlot)} />
+          <SlotSummaryCard slot={HalamanJadwalLapangan.tampilkanFormDataPemesan(selectedSlot)} />
         </div>
       </div>
 

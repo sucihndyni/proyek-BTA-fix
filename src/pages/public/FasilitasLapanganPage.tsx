@@ -19,7 +19,7 @@ function getFacilityFallbackPhoto(kategori: string): string {
   return '/assets/lapangan-indoor.png';
 }
 
-export function tampilkanFasilitasLapangan({
+export function FasilitasLapanganView({
   fasilitas,
 }: FasilitasLapanganPageProps): React.ReactElement {
   return (
@@ -73,6 +73,3 @@ export function tampilkanFasilitasLapangan({
     </div>
   );
 }
-
-export const FasilitasLapanganPage: React.FC<FasilitasLapanganPageProps> =
-  tampilkanFasilitasLapangan;

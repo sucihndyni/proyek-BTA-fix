@@ -1,3 +1,4 @@
+import { Sistem } from '../../model/Sistem';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { ImagePlus, X } from 'lucide-react';
@@ -5,16 +6,6 @@ import { AdminToast, type AdminToastState } from '../../components/admin/AdminTo
 import {
   getAdminPembayaranMemberProofUrl,
   isUploadedAdminPembayaranMemberProof,
-  ambilDataPembayaran,
-  ambilStatusPembayaran,
-  batalkanPembaruan,
-  lihatPembayaranMember,
-  pilihMember,
-  simpanStatusPembayaran,
-  tampilkanDaftarPembayaran,
-  tampilkanInformasiPembayaran,
-  tampilkanPemberitahuanBerhasil,
-  tampilkanStatusPembayaran,
   uploadAdminPembayaranMemberProof,
 } from '../../services/adminApi';
 import type {
@@ -174,12 +165,14 @@ export const AdminPembayaranMemberPage: React.FC<
     setIsLoading(true);
     setErrorMessage('');
     try {
-      const response = await lihatPembayaranMember({
-        q: debouncedQuery,
-        status: statusFilter,
-        periode: periodeFilter,
-      });
-      setData(tampilkanDaftarPembayaran(response));
+      await Sistem.lihatPembayaranMember(
+        {
+          q: debouncedQuery,
+          status: statusFilter,
+          periode: periodeFilter,
+        },
+        setData,
+      );
     } catch (error) {
       setErrorMessage(
         error instanceof Error
@@ -209,7 +202,7 @@ export const AdminPembayaranMemberPage: React.FC<
   }, [items, safePage]);
 
   const openDrawer = (item: AdminMemberPaymentItem) => {
-    setSelectedItem(tampilkanInformasiPembayaran(ambilDataPembayaran(pilihMember(item))));
+    Sistem.pilihMember(item, setSelectedItem);
     setEditStatus(item.status);
     setTanggalBayar(item.tanggal_bayar ? item.tanggal_bayar.slice(0, 10) : '');
     setMetodeBayar(item.metode_bayar ?? '');
@@ -227,9 +220,7 @@ export const AdminPembayaranMemberPage: React.FC<
 
   const handleBatalPembaruan = () => {
     if (selectedItem) {
-      setEditStatus(
-        tampilkanStatusPembayaran(ambilStatusPembayaran(batalkanPembaruan(selectedItem))),
-      );
+      Sistem.batalkanPembaruan(selectedItem, setEditStatus);
     }
     closeDrawer();
   };
@@ -296,21 +287,19 @@ export const AdminPembayaranMemberPage: React.FC<
         setIsUploadingProof(false);
       }
 
-      await simpanStatusPembayaran(selectedItem.id_pembayaran_member, {
-        status: editStatus,
-        tanggal_bayar: editStatus === 'sudah_membayar' ? tanggalBayar : null,
-        metode_bayar:
-          editStatus === 'sudah_membayar' && metodeBayar ? metodeBayar : null,
-        bukti_pembayaran: savedProofReference,
-        catatan: catatan.trim() || null,
-      });
-
-      setToast({
-        type: 'success',
-        message: tampilkanPemberitahuanBerhasil(
-          `Status pembayaran ${selectedItem.nama_member} berhasil diperbarui.`,
-        ),
-      });
+      await Sistem.simpanStatusPembayaran(
+        selectedItem.id_pembayaran_member,
+        {
+          status: editStatus,
+          tanggal_bayar: editStatus === 'sudah_membayar' ? tanggalBayar : null,
+          metode_bayar:
+            editStatus === 'sudah_membayar' && metodeBayar ? metodeBayar : null,
+          bukti_pembayaran: savedProofReference,
+          catatan: catatan.trim() || null,
+        },
+        `Status pembayaran ${selectedItem.nama_member} berhasil diperbarui.`,
+        (message) => setToast({ type: 'success', message }),
+      );
       closeDrawer();
       await loadPayments();
       await onNotificationsUpdated?.();
